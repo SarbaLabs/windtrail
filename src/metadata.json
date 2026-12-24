@@ -2,8 +2,10 @@
     "KPlugin": {
         "Id": "proxyx_windtrail",
         "Name": "WindTrail — Animated Mouse Cursor Trail",
+        "Name[fr]": "WindTrail — Traînée animée du pointeur",
         "Name[pt_BR]": "WindTrail — Rastro Animado do Cursor",
         "Description": "A smooth, customizable wind-ribbon cursor trail for KDE Plasma and KWin Wayland",
+        "Description[fr]": "Une traînée fluide et personnalisable qui suit le pointeur sous KDE Plasma et KWin Wayland",
         "Description[pt_BR]": "Um rastro de cursor suave e personalizável em forma de fita de vento para KDE Plasma e KWin Wayland",
         "Category": "Appearance",
         "EnabledByDefault": false,

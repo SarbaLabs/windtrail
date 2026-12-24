@@ -2,17 +2,17 @@
 
 **WindTrail** is a native KWin effect that draws a smooth, speed-reactive wind ribbon behind the mouse cursor on KDE Plasma Wayland.
 
-Unlike classic mouse trails that repeat cursor images, WindTrail generates a continuous curved ribbon whose width and lifetime respond to movement speed.
+The bright center and translucent halo follow the pointer through turns and taper to a fading point at the back.
 
 ## Preview
 
-![WindTrail demo](media/windtrail-demo.gif)
+![WindTrail using the system highlight on Plasma Wayland](media/windtrail-plasma.png)
 
 ## Features
 
-- Continuous curved ribbon instead of repeated cursor images
-- Width and lifetime react to cursor speed
-- Crimson Slash, Wind White, Ice Blue, and custom-color presets
+- Adjustable rounding for tight turns and a gentle width response to speed
+- Crimson Slash, Wind White, Ice Blue, Custom and System highlight presets
+- Settings in English, French and Brazilian Portuguese through KDE Frameworks
 - Adjustable thickness, intensity, duration, activation speed, and smoothing
 - Native preview and configuration button in Plasma's Desktop Effects page
 - Optional automatic disablement in full-screen apps and games
@@ -23,10 +23,10 @@ Unlike classic mouse trails that repeat cursor images, WindTrail generates a con
 
 - KDE Plasma / KWin **6.7 or newer**
 - Wayland session
-- OpenGL compositing
+- OpenGL compositing with OpenGL ES 3 or EXT_blend_minmax
 - Linux
 
-Version 1.0.0 was validated on **Fedora 44, Plasma 6.7.3, KWin 6.7.3, Wayland, x86_64**. Native KWin plugins are linked against KWin and may need recompilation after KWin upgrades.
+The current branch was tested on **CachyOS with KWin 6.8.4 and Qt 6.12.1**. The original 1.0.0 release was validated on **Fedora 44, Plasma 6.7.3, KWin 6.7.3, Wayland, x86_64**. Native KWin plugins are linked against KWin and may need recompilation after KWin upgrades.
 
 ## Install from source
 
@@ -37,7 +37,7 @@ KWin supplies the development files on Arch. Its CMake package also requires the
 Vulkan headers, even though WindTrail renders with OpenGL.
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules vulkan-headers
+sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules vulkan-headers ki18n gettext
 ./scripts/install.sh && ./scripts/verify.sh
 ```
 
@@ -64,7 +64,7 @@ On Fedora 44, install the required development packages with:
 sudo dnf install \
   gcc-c++ cmake extra-cmake-modules ninja-build \
   qt6-qtbase-devel \
-  kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kcmutils-devel \
+  kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kcmutils-devel kf6-ki18n-devel gettext \
   kwin-devel libepoxy-devel libdrm-devel
 ```
 
@@ -76,7 +76,18 @@ Open:
 
 **System Settings → Apps & Windows → Window Management → Desktop Effects → WindTrail**
 
-Then click the configuration button.
+Click the configuration button. **System highlight** follows the active Plasma
+selection color. Switch back to **Custom** to recover the previous fixed color.
+Choosing a color manually leaves highlight mode.
+
+**Curve smoothness** runs from 0 (raw path) to 4 (widest turns). The preview
+shows the effect of the selected level on a fixed path. **Trail duration**
+controls how long positions remain in the trail. **Minimum speed** starts
+a stroke, with a lower stopping threshold to avoid gaps during turns.
+
+Plasma selects the language automatically. WindTrail supplies its own KI18n
+catalogs and falls back to English for untranslated strings. See
+[the architecture notes](docs/ARCHITECTURE.md) for translation instructions.
 
 ## Verify installation
 

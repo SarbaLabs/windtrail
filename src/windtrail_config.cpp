@@ -3,6 +3,9 @@
  */
 
 #include "windtrail_config.h"
+#include "trail.h"
+
+#include <KLocalizedString>
 
 #include <KConfigGroup>
 #include <KPluginFactory>
@@ -20,13 +23,13 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
+#include <QEvent>
 #include <QPushButton>
-#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
 #include <algorithm>
-#include <cmath>
+#include <utility>
 
 K_PLUGIN_CLASS(KWin::WindTrailConfig)
 
@@ -35,21 +38,6 @@ namespace KWin
 
 namespace
 {
-
-QColor mixColors(const QColor &a, const QColor &b, qreal amount)
-{
-    const qreal t = std::clamp(amount, qreal(0.0), qreal(1.0));
-
-    const auto interpolate = [t](qreal first, qreal second) {
-        return first * (1.0 - t) + second * t;
-    };
-
-    return QColor::fromRgbF(
-        interpolate(a.redF(), b.redF()),
-        interpolate(a.greenF(), b.greenF()),
-        interpolate(a.blueF(), b.blueF()),
-        interpolate(a.alphaF(), b.alphaF()));
-}
 
 QString colorStyle(const QColor &color)
 {
@@ -85,13 +73,9 @@ public:
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     }
 
-    void setAppearance(const QColor &color,
-                       qreal thickness,
-                       qreal intensity)
+    void setAppearance(const WindTrail::Settings &settings)
     {
-        m_color = color;
-        m_thickness = thickness;
-        m_intensity = intensity;
+        m_settings = settings;
         update();
     }
 
@@ -99,53 +83,62 @@ protected:
     void paintEvent(QPaintEvent *event) override
     {
         QFrame::paintEvent(event);
-
         QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-
-        const QRectF area = rect().adjusted(22, 18, -22, -18);
-        if (area.width() <= 10 || area.height() <= 10) {
+        painter.setRenderHint(QPainter::Antialiasing);
+        const double margin = 8 + 9.5 * m_settings.thickness;
+        const QRectF area = QRectF(rect()).adjusted(margin, margin, -margin, -margin);
+        if (area.isEmpty()) {
             return;
         }
 
-        QPainterPath path;
-        path.moveTo(area.left(), area.center().y() + area.height() * 0.22);
-        path.cubicTo(area.left() + area.width() * 0.22,
-                     area.top() - area.height() * 0.02,
-                     area.left() + area.width() * 0.56,
-                     area.bottom() + area.height() * 0.08,
-                     area.right(),
-                     area.center().y() - area.height() * 0.18);
-
-        const QColor halo = mixColors(m_color, QColor(0, 0, 0), 0.28);
-        const QColor core = mixColors(m_color, QColor(255, 255, 255), 0.72);
-
-        auto drawLayer = [&](const QColor &source,
-                             qreal width,
-                             qreal alpha) {
-            QColor color = source;
-            color.setAlphaF(std::clamp(alpha * m_intensity,
-                                       qreal(0.0),
-                                       qreal(1.0)));
-
-            QPen pen(color,
-                     width * m_thickness,
-                     Qt::SolidLine,
-                     Qt::RoundCap,
-                     Qt::RoundJoin);
-            painter.setPen(pen);
-            painter.drawPath(path);
+        // A deliberate bend makes the smoothing control visible in the preview.
+        const auto point = [&](double x, double y) {
+            return QPointF(area.left() + x * area.width(), area.top() + y * area.height());
         };
-
-        drawLayer(halo, 19.0, 0.12);
-        drawLayer(m_color, 9.0, 0.42);
-        drawLayer(core, 2.4, 0.82);
+        const WindTrail::Path path = WindTrail::smoothPath(
+            {point(0, 0.8), point(0.23, 0.25), point(0.68, 0.75), point(1, 0.16)},
+            m_settings.smoothness);
+        QPainterPath line(path.first());
+        for (qsizetype i = 1; i < path.size(); ++i) {
+            line.lineTo(path[i]);
+        }
+        for (const auto &layer : WindTrail::layers(m_settings)) {
+            QLinearGradient gradient(path.first(), path.last());
+            QColor clear = layer.color;
+            clear.setAlpha(0);
+            gradient.setColorAt(0, clear);
+            gradient.setColorAt(0.42, layer.color);
+            gradient.setColorAt(1, layer.color);
+            // Stroke short sections with round joins in a single filled outline.
+            QPolygonF edge;
+            QPolygonF opposite;
+            constexpr int steps = 96;
+            for (int i = 0; i <= steps; ++i) {
+                const double t = double(i) / steps;
+                const double u = std::min(1.0, t / 0.55);
+                const double radius = layer.diameter * 0.5 * u * (2 - u);
+                const QPointF p = line.pointAtPercent(t);
+                const QPointF offset = QLineF::fromPolar(radius, line.angleAtPercent(t) + 90).p2();
+                edge << p + offset;
+                opposite << p - offset;
+            }
+            QPainterPath outline;
+            outline.moveTo(edge.first());
+            for (const auto &p : std::as_const(edge)) {
+                outline.lineTo(p);
+            }
+            const double r = layer.diameter / 2;
+            outline.arcTo(QRectF(path.last() - QPointF(r, r), QSizeF(2 * r, 2 * r)),
+                          line.angleAtPercent(1) + 90, -180);
+            for (auto it = opposite.crbegin(); it != opposite.crend(); ++it) {
+                outline.lineTo(*it);
+            }
+            painter.fillPath(outline, gradient);
+        }
     }
 
 private:
-    QColor m_color = QColor(255, 6, 12);
-    qreal m_thickness = 1.0;
-    qreal m_intensity = 1.0;
+    WindTrail::Settings m_settings;
 };
 
 WindTrailConfig::WindTrailConfig(QObject *parent,
@@ -155,9 +148,7 @@ WindTrailConfig::WindTrailConfig(QObject *parent,
     auto *rootLayout = new QVBoxLayout(widget());
 
     auto *description = new QLabel(
-        QStringLiteral(
-            "Customize the wind ribbon that follows fast cursor movement. "
-            "Changes are applied when you click Apply."),
+        i18n("Customize the trail that follows fast pointer movements."),
         widget());
     description->setWordWrap(true);
     rootLayout->addWidget(description);
@@ -169,162 +160,82 @@ WindTrailConfig::WindTrailConfig(QObject *parent,
     rootLayout->addLayout(form);
 
     m_preset = new QComboBox(widget());
-    m_preset->addItem(QStringLiteral("Crimson Slash"));
-    m_preset->addItem(QStringLiteral("Wind White"));
-    m_preset->addItem(QStringLiteral("Ice Blue"));
-    m_preset->addItem(QStringLiteral("Custom"));
-    form->addRow(QStringLiteral("Preset:"), m_preset);
+    m_preset->addItem(i18n("Crimson Slash"));
+    m_preset->addItem(i18n("Wind White"));
+    m_preset->addItem(i18n("Ice Blue"));
+    m_preset->addItem(i18n("Custom"));
+    m_preset->addItem(i18n("System highlight"));
+    form->addRow(i18n("Preset:"), m_preset);
 
     m_colorButton = new QPushButton(widget());
-    form->addRow(QStringLiteral("Main color:"), m_colorButton);
+    form->addRow(i18n("Main color:"), m_colorButton);
 
     m_thickness = new QDoubleSpinBox(widget());
     m_thickness->setRange(0.35, 3.0);
     m_thickness->setSingleStep(0.05);
     m_thickness->setDecimals(2);
     m_thickness->setSuffix(QStringLiteral("×"));
-    form->addRow(QStringLiteral("Thickness:"), m_thickness);
+    form->addRow(i18n("Thickness:"), m_thickness);
 
     m_intensity = new QDoubleSpinBox(widget());
     m_intensity->setRange(0.15, 2.0);
     m_intensity->setSingleStep(0.05);
     m_intensity->setDecimals(2);
     m_intensity->setSuffix(QStringLiteral("×"));
-    form->addRow(QStringLiteral("Intensity:"), m_intensity);
+    form->addRow(i18n("Intensity:"), m_intensity);
 
     m_trailDuration = new QSpinBox(widget());
     m_trailDuration->setRange(120, 650);
     m_trailDuration->setSingleStep(10);
-    m_trailDuration->setSuffix(QStringLiteral(" ms"));
-    form->addRow(QStringLiteral("Trail length / duration:"), m_trailDuration);
+    m_trailDuration->setSuffix(i18n(" ms"));
+    form->addRow(i18n("Trail duration:"), m_trailDuration);
 
     m_activationSpeed = new QSpinBox(widget());
     m_activationSpeed->setRange(100, 1600);
     m_activationSpeed->setSingleStep(20);
-    m_activationSpeed->setSuffix(QStringLiteral(" px/s"));
-    form->addRow(QStringLiteral("Minimum speed:"), m_activationSpeed);
+    m_activationSpeed->setSuffix(i18n(" px/s"));
+    form->addRow(i18n("Minimum speed:"), m_activationSpeed);
 
     m_smoothness = new QSpinBox(widget());
     m_smoothness->setRange(0, 4);
     m_smoothness->setSingleStep(1);
-    m_smoothness->setSpecialValueText(QStringLiteral("No smoothing"));
-    form->addRow(QStringLiteral("Curve smoothness:"), m_smoothness);
+    m_smoothness->setSpecialValueText(i18n("No smoothing"));
+    form->addRow(i18n("Curve smoothness:"), m_smoothness);
 
     m_disableInFullscreen = new QCheckBox(
-        QStringLiteral("Disable in full-screen apps and games"),
+        i18n("Disable in full-screen apps and games"),
         widget());
     rootLayout->addWidget(m_disableInFullscreen);
 
     auto *about = new QLabel(
-        QStringLiteral("WindTrail 1.0.0 · by ProxyX · GPL-3.0-or-later"),
+        i18n("WindTrail · by ProxyX · GPL-3.0-or-later"),
         widget());
     about->setAlignment(Qt::AlignRight);
     about->setEnabled(false);
     rootLayout->addWidget(about);
     rootLayout->addStretch(1);
 
-    connect(m_colorButton,
-            &QPushButton::clicked,
-            this,
-            &WindTrailConfig::chooseColor);
-    connect(m_preset,
-            qOverload<int>(&QComboBox::currentIndexChanged),
-            this,
-            &WindTrailConfig::presetChanged);
-
-    connect(m_thickness,
-            qOverload<double>(&QDoubleSpinBox::valueChanged),
-            this,
-            &WindTrailConfig::settingsChanged);
-    connect(m_intensity,
-            qOverload<double>(&QDoubleSpinBox::valueChanged),
-            this,
-            &WindTrailConfig::settingsChanged);
-    connect(m_trailDuration,
-            qOverload<int>(&QSpinBox::valueChanged),
-            this,
-            &WindTrailConfig::settingsChanged);
-    connect(m_activationSpeed,
-            qOverload<int>(&QSpinBox::valueChanged),
-            this,
-            &WindTrailConfig::settingsChanged);
-    connect(m_smoothness,
-            qOverload<int>(&QSpinBox::valueChanged),
-            this,
-            &WindTrailConfig::settingsChanged);
-    connect(m_disableInFullscreen,
-            &QCheckBox::toggled,
-            this,
-            &WindTrailConfig::settingsChanged);
-
+    widget()->installEventFilter(this);
+    connect(m_colorButton, &QPushButton::clicked, this, &WindTrailConfig::chooseColor);
+    connect(m_preset, &QComboBox::currentIndexChanged, this, &WindTrailConfig::presetChanged);
+    for (auto *spin : {m_thickness, m_intensity}) {
+        connect(spin, &QDoubleSpinBox::valueChanged, this, &WindTrailConfig::settingsChanged);
+    }
+    for (auto *spin : {m_trailDuration, m_activationSpeed, m_smoothness}) {
+        connect(spin, &QSpinBox::valueChanged, this, &WindTrailConfig::settingsChanged);
+    }
+    connect(m_disableInFullscreen, &QCheckBox::toggled, this, &WindTrailConfig::settingsChanged);
     load();
-}
-
-WindTrailConfig::~WindTrailConfig() = default;
-
-bool WindTrailConfig::Settings::operator==(const Settings &other) const
-{
-    return color == other.color
-        && qFuzzyCompare(thickness + 1.0, other.thickness + 1.0)
-        && qFuzzyCompare(intensity + 1.0, other.intensity + 1.0)
-        && trailDuration == other.trailDuration
-        && activationSpeed == other.activationSpeed
-        && smoothness == other.smoothness
-        && disableInFullscreen == other.disableInFullscreen;
-}
-
-bool WindTrailConfig::Settings::operator!=(const Settings &other) const
-{
-    return !(*this == other);
-}
-
-WindTrailConfig::Settings WindTrailConfig::defaultSettings()
-{
-    return Settings{
-        .color = QColor(255, 6, 12),
-        .thickness = 1.0,
-        .intensity = 1.0,
-        .trailDuration = 330,
-        .activationSpeed = 320,
-        .smoothness = 2,
-        .disableInFullscreen = true,
-    };
-}
-
-WindTrailConfig::Settings WindTrailConfig::readSettings() const
-{
-    const KSharedConfigPtr config = KSharedConfig::openConfig(
-        QStringLiteral("kwinrc"));
-    const KConfigGroup group(
-        config,
-        QStringLiteral("Effect-proxyx_windtrail"));
-
-    Settings settings = defaultSettings();
-
-    settings.color = group.readEntry("Color", settings.color);
-    settings.thickness = group.readEntry(
-        "Thickness", settings.thickness);
-    settings.intensity = group.readEntry(
-        "Intensity", settings.intensity);
-    settings.trailDuration = group.readEntry(
-        "TrailDuration", settings.trailDuration);
-    settings.activationSpeed = group.readEntry(
-        "ActivationSpeed", settings.activationSpeed);
-    settings.smoothness = group.readEntry(
-        "Smoothness", settings.smoothness);
-    settings.disableInFullscreen = group.readEntry(
-        "DisableInFullscreen", settings.disableInFullscreen);
-
-    return settings;
 }
 
 WindTrailConfig::Settings WindTrailConfig::currentSettings() const
 {
     return Settings{
         .color = m_color,
+        .useHighlight = m_preset->currentIndex() == Highlight,
         .thickness = m_thickness->value(),
         .intensity = m_intensity->value(),
-        .trailDuration = m_trailDuration->value(),
+        .duration = m_trailDuration->value(),
         .activationSpeed = m_activationSpeed->value(),
         .smoothness = m_smoothness->value(),
         .disableInFullscreen = m_disableInFullscreen->isChecked(),
@@ -334,55 +245,42 @@ WindTrailConfig::Settings WindTrailConfig::currentSettings() const
 void WindTrailConfig::applySettings(const Settings &settings)
 {
     m_loading = true;
-
-    m_color = settings.color.isValid()
-        ? settings.color
-        : defaultSettings().color;
-
-    m_preset->setCurrentIndex(presetForColor(m_color));
+    m_color = settings.color;
+    Preset preset = Custom;
+    if (settings.useHighlight) {
+        preset = Highlight;
+    } else if (m_color == WindTrail::Crimson) {
+        preset = Crimson;
+    } else if (m_color == WindTrail::White) {
+        preset = White;
+    } else if (m_color == WindTrail::Ice) {
+        preset = Ice;
+    }
+    m_preset->setCurrentIndex(preset);
     m_thickness->setValue(settings.thickness);
     m_intensity->setValue(settings.intensity);
-    m_trailDuration->setValue(settings.trailDuration);
+    m_trailDuration->setValue(settings.duration);
     m_activationSpeed->setValue(settings.activationSpeed);
     m_smoothness->setValue(settings.smoothness);
-    m_disableInFullscreen->setChecked(
-        settings.disableInFullscreen);
-
-    updateColorButton();
-    updatePreview();
-
+    m_disableInFullscreen->setChecked(settings.disableInFullscreen);
     m_loading = false;
+    updateColorButton();
+    settingsChanged();
 }
 
 void WindTrailConfig::load()
 {
-    const Settings settings = readSettings();
-    applySettings(settings);
-    m_savedSettings = currentSettings();
-
-    setNeedsSave(false);
-    setRepresentsDefaults(
-        m_savedSettings == defaultSettings());
+    const auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
+    m_savedSettings = Settings::read(KConfigGroup(config, WindTrail::Group));
+    applySettings(m_savedSettings);
 }
 
 void WindTrailConfig::save()
 {
     const Settings settings = currentSettings();
-
-    const KSharedConfigPtr config = KSharedConfig::openConfig(
-        QStringLiteral("kwinrc"));
-    KConfigGroup group(
-        config,
-        QStringLiteral("Effect-proxyx_windtrail"));
-
-    group.writeEntry("Color", settings.color);
-    group.writeEntry("Thickness", settings.thickness);
-    group.writeEntry("Intensity", settings.intensity);
-    group.writeEntry("TrailDuration", settings.trailDuration);
-    group.writeEntry("ActivationSpeed", settings.activationSpeed);
-    group.writeEntry("Smoothness", settings.smoothness);
-    group.writeEntry("DisableInFullscreen",
-                     settings.disableInFullscreen);
+    const auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
+    KConfigGroup group(config, WindTrail::Group);
+    settings.write(group);
     // KWin reparses kwinrc immediately on reconfigureEffect.
 #if KCONFIG_VERSION >= QT_VERSION_CHECK(6, 33, 0)
     config->syncNow();
@@ -403,31 +301,24 @@ void WindTrailConfig::save()
 
     m_savedSettings = settings;
     setNeedsSave(false);
-    setRepresentsDefaults(
-        settings == defaultSettings());
+    setRepresentsDefaults(settings == Settings{});
 }
 
 void WindTrailConfig::defaults()
 {
-    applySettings(defaultSettings());
-    updateState();
+    applySettings({});
 }
 
 void WindTrailConfig::chooseColor()
 {
     const QColor selected = QColorDialog::getColor(
-        m_color,
-        widget(),
-        QStringLiteral("Choose WindTrail color"));
-
-    if (!selected.isValid()) {
-        return;
+        currentSettings().effectiveColor(), widget(), i18n("Choose WindTrail color"));
+    if (selected.isValid()) {
+        auto settings = currentSettings();
+        settings.useHighlight = false;
+        settings.color = selected;
+        applySettings(settings);
     }
-
-    m_color = selected;
-    m_preset->setCurrentIndex(presetForColor(m_color));
-    updateColorButton();
-    settingsChanged();
 }
 
 void WindTrailConfig::presetChanged(int index)
@@ -435,69 +326,45 @@ void WindTrailConfig::presetChanged(int index)
     if (m_loading) {
         return;
     }
-
-    if (index == 0) {
-        m_color = QColor(255, 6, 12);
-    } else if (index == 1) {
-        m_color = QColor(238, 242, 247);
-    } else if (index == 2) {
-        m_color = QColor(67, 184, 255);
-    } else {
-        updateState();
-        return;
+    switch (index) {
+    case Crimson:
+        m_color = WindTrail::Crimson;
+        break;
+    case White:
+        m_color = WindTrail::White;
+        break;
+    case Ice:
+        m_color = WindTrail::Ice;
+        break;
     }
-
     updateColorButton();
     settingsChanged();
 }
 
 void WindTrailConfig::settingsChanged()
 {
-    if (m_loading) {
-        return;
+    if (!m_loading) {
+        const auto settings = currentSettings();
+        m_preview->setAppearance(settings);
+        setNeedsSave(settings != m_savedSettings);
+        setRepresentsDefaults(settings == Settings{});
     }
-
-    updatePreview();
-    updateState();
 }
 
 void WindTrailConfig::updateColorButton()
 {
-    m_colorButton->setText(
-        m_color.name(QColor::HexRgb).toUpper());
-    m_colorButton->setStyleSheet(colorStyle(m_color));
+    const QColor color = currentSettings().effectiveColor();
+    m_colorButton->setText(color.name().toUpper());
+    m_colorButton->setStyleSheet(colorStyle(color));
 }
 
-void WindTrailConfig::updatePreview()
+bool WindTrailConfig::eventFilter(QObject *object, QEvent *event)
 {
-    m_preview->setAppearance(
-        m_color,
-        m_thickness->value(),
-        m_intensity->value());
-}
-
-void WindTrailConfig::updateState()
-{
-    const Settings current = currentSettings();
-    setNeedsSave(current != m_savedSettings);
-    setRepresentsDefaults(current == defaultSettings());
-}
-
-int WindTrailConfig::presetForColor(const QColor &color) const
-{
-    if (color.rgb() == QColor(255, 6, 12).rgb()) {
-        return 0;
+    if (object == widget() && event->type() == QEvent::PaletteChange && currentSettings().useHighlight) {
+        updateColorButton();
+        m_preview->update();
     }
-
-    if (color.rgb() == QColor(238, 242, 247).rgb()) {
-        return 1;
-    }
-
-    if (color.rgb() == QColor(67, 184, 255).rgb()) {
-        return 2;
-    }
-
-    return 3;
+    return KCModule::eventFilter(object, event);
 }
 
 } // namespace KWin

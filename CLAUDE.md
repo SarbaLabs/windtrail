@@ -1,0 +1,33 @@
+# Suivi Claude Code — WindTrail
+
+## Première revue
+
+Sur la base `4433b35`, Claude Code a lu les deux modules, CMake, les scripts
+et le test de chargement. Les quadrilatères indépendants laissaient des angles
+disjoints. Les variations de largeur, les huit niveaux d’opacité, les durées
+de vie différentes et la perte de petits déplacements aggravaient le défaut.
+
+La solution retenue combine des segments à bouts ronds dans une texture
+avec GL_MAX puis utilise KWin pour la composition. La distance parcourue
+détermine le lissage, la largeur et la transparence de la pointe.
+
+## Deuxième revue et suites
+
+- Le mouvement lent pouvait prolonger indéfiniment la traînée. Un seuil
+  d’arrêt inférieur au seuil de départ permet désormais de terminer le trait.
+- Les grandes diagonales invalidaient un rectangle trop large. La zone
+  demandée est maintenant découpée par groupes de points. Un test sur une
+  diagonale 3840 × 2160 à épaisseur 1 mesure 8,41 % de la surface de sortie
+  pour une trajectoire fixe. Ce chiffre ne mesure pas le temps GPU.
+- Les petits déplacements sont cumulés. Le démarrage utilise deux positions
+  horodatées. Les échantillons intermédiaires sont limités en temps,
+  distance et nombre. Les mouvements ignorés ne demandent aucun nouveau rendu.
+- L’effet restaure les paramètres de mélange et de découpage. Le test EGL
+  vérifie aussi la continuité aux limites de texture et les demi-tours.
+
+## Reprise
+
+Lire [AGENTS.md](AGENTS.md) pour l’état de la VM et [TESTING.md](TESTING.md)
+pour reproduire les tests. À surveiller à forte épaisseur et à haute densité
+de pixels, le surdessin des segments et le coût des grandes diagonales.
+Comparer des mesures de temps GPU avant toute nouvelle optimisation.

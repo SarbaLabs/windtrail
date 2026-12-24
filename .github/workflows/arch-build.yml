@@ -1,7 +1,8 @@
 name: Arch Linux build
 on:
   push:
-    branches: ['fix/plasma-6.8-qt-6.12']
+    branches: ['main', 'fix/plasma-6.8-qt-6.12']
+  pull_request:
 
 permissions:
   contents: read
@@ -22,14 +23,16 @@ jobs:
           fi
           echo "Graphics devices for the virtual display: ${devices[*]:-none}"
           docker run --rm -i "${devices[@]}" -v "$PWD:/src:ro" archlinux:base-devel bash -seu <<'ARCH'
-          pacman -Syu --noconfirm --needed cmake ninja extra-cmake-modules kwin vulkan-headers dbus mesa
+          pacman -Syu --noconfirm --needed cmake ninja extra-cmake-modules kwin vulkan-headers dbus mesa ki18n gettext
+          echo 'en_US.UTF-8 UTF-8' >> /etc/locale.gen
+          locale-gen
           pacman -Q kwin qt6-base kconfig extra-cmake-modules
           if pacman -Si qt5-base >/dev/null 2>&1; then
             pacman -S --needed --noconfirm qt5-base
           fi
           cmake -S /src -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=ON
           cmake --build /build --parallel 2
-          cmake --build /build --target windtrail_check
+          ctest --test-dir /build --output-on-failure
           cmake --install /build
           source /src/scripts/qt6.sh
           dir="$(windtrail_plugin_dir)/kwin/effects"
