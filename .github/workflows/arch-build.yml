@@ -34,15 +34,26 @@ jobs:
           source /src/scripts/qt6.sh
           dir="$(windtrail_plugin_dir)/kwin/effects"
           /build/bin/windtrail_check "$dir/plugins/proxyx_windtrail.so" "$dir/configs/kwin_proxyx_windtrail_config.so"
+          echo "Both Qt plugin factories loaded and settings persisted"
 
           if [[ -c /dev/udmabuf ]]; then
+            # The packaged compositor requests scheduling capabilities that
+            # aren't available in Docker. Run an unprivileged copy for CI.
+            install -m 755 /usr/bin/kwin_wayland /build/bin/kwin_wayland
+            export PATH="/build/bin:$PATH"
             export XDG_SESSION_TYPE=wayland LIBGL_ALWAYS_SOFTWARE=1 KWIN_COMPOSE=O2
             export XDG_RUNTIME_DIR="$(mktemp -d)"
             timeout 45s dbus-run-session -- bash -eu <<'SESSION'
           kwin_wayland --virtual --width 800 --height 600 --no-lockscreen --no-kactivities --no-global-shortcuts &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
-          gdbus wait --session --timeout 20 org.kde.KWin
+          for attempt in {1..80}; do
+            kill -0 "$pid"
+            if gdbus introspect --session --dest org.kde.KWin --object-path /Effects 2>/dev/null | grep -q isEffectLoaded; then
+              break
+            fi
+            sleep 0.25
+          done
           kwriteconfig6 --file kwinrc --group Plugins --key proxyx_windtrailEnabled true
           effect() {
             gdbus call --session --dest org.kde.KWin --object-path /Effects \
