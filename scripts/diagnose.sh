@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+source "$(dirname -- "${BASH_SOURCE[0]}")/qt6.sh"
 
 echo "WindTrail diagnostics"
 echo "====================="
@@ -11,8 +12,8 @@ echo "Session: ${XDG_SESSION_TYPE:-unknown}"
 echo "Desktop: ${XDG_CURRENT_DESKTOP:-unknown}"
 echo "Plasma: $(plasmashell --version 2>/dev/null || echo unavailable)"
 echo "KWin: $(kwin_wayland --version 2>/dev/null || echo unavailable)"
-echo "Qt: $(qtpaths6 --qt-version 2>/dev/null || echo unavailable)"
-echo "Qt plugin dir: $(qtpaths6 --plugin-dir 2>/dev/null || echo unavailable)"
+echo "Qt: $(windtrail_qt_query QT_VERSION 2>/dev/null || echo unavailable)"
+echo "Qt plugin dir: $(windtrail_plugin_dir 2>/dev/null || echo unavailable)"
 echo
 echo "Displays:"
 kscreen-doctor -o 2>/dev/null || echo "kscreen-doctor unavailable"

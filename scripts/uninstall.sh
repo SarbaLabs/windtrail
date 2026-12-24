@@ -4,7 +4,7 @@ set -Eeuo pipefail
 readonly EFFECT_ID="proxyx_windtrail"
 readonly CONFIG_ID="kwin_proxyx_windtrail_config"
 
-command -v qtpaths6 >/dev/null 2>&1 || { echo "qtpaths6 not found" >&2; exit 1; }
+source "$(dirname -- "${BASH_SOURCE[0]}")/qt6.sh"
 command -v kwriteconfig6 >/dev/null 2>&1 || { echo "kwriteconfig6 not found" >&2; exit 1; }
 
 purge_settings=false
@@ -15,13 +15,14 @@ elif [[ $# -gt 0 ]]; then
     exit 2
 fi
 
+qt_plugin_dir="$(windtrail_plugin_dir)"
+
 gdbus call --session \
     --dest org.kde.KWin \
     --object-path /Effects \
     --method org.kde.kwin.Effects.unloadEffect \
     "$EFFECT_ID" >/dev/null 2>&1 || true
 
-qt_plugin_dir="$(qtpaths6 --plugin-dir)"
 sudo rm -f \
     "${qt_plugin_dir}/kwin/effects/plugins/${EFFECT_ID}.so" \
     "${qt_plugin_dir}/kwin/effects/configs/${CONFIG_ID}.so"
@@ -44,4 +45,6 @@ gdbus call --session \
     >/dev/null 2>&1 || true
 
 echo "WindTrail removed."
-$purge_settings && echo "Saved settings were removed too."
+if $purge_settings; then
+    echo "Saved settings were removed too."
+fi

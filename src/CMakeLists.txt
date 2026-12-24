@@ -12,9 +12,15 @@ target_sources(proxyx_windtrail PRIVATE
 set_property(TARGET proxyx_windtrail APPEND PROPERTY
     AUTOMOC_MACRO_NAMES KWIN_EFFECT_FACTORY)
 
+# Starting with the Plasma 6.8 beta, paintScreen reports rendering failures.
+if(KWin_VERSION VERSION_GREATER_EQUAL 6.7.90)
+    target_compile_definitions(proxyx_windtrail PRIVATE WINDTRAIL_PAINT_RETURNS_BOOL)
+endif()
+
 target_link_libraries(proxyx_windtrail PRIVATE
     KF6::CoreAddons
     KF6::ConfigCore
+    KF6::ConfigGui
     KWin::kwin
 )
 
@@ -33,5 +39,6 @@ target_link_libraries(kwin_proxyx_windtrail_config PRIVATE
     Qt6::Widgets
     KF6::CoreAddons
     KF6::ConfigCore
+    KF6::ConfigGui
     KF6::KCMUtils
 )

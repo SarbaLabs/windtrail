@@ -20,17 +20,23 @@ class WindTrailEffect final : public Effect
 {
     Q_OBJECT
 
+#ifdef WINDTRAIL_PAINT_RETURNS_BOOL
+    using PaintResult = bool;
+#else
+    using PaintResult = void;
+#endif
+
 public:
     WindTrailEffect();
     ~WindTrailEffect() override;
 
     void reconfigure(ReconfigureFlags flags) override;
     void prePaintScreen(ScreenPrePaintData &data) override;
-    void paintScreen(const RenderTarget &renderTarget,
-                     const RenderViewport &viewport,
-                     int mask,
-                     const Region &deviceRegion,
-                     LogicalOutput *screen) override;
+    PaintResult paintScreen(const RenderTarget &renderTarget,
+                            const RenderViewport &viewport,
+                            int mask,
+                            const Region &deviceRegion,
+                            LogicalOutput *screen) override;
     void postPaintScreen() override;
 
     bool isActive() const override;
@@ -55,6 +61,7 @@ private:
     void pruneExpired(qint64 nowMs);
     std::vector<Sample> smoothedSamples() const;
 
+    void paintTrail(const RenderTarget &renderTarget, const RenderViewport &viewport);
     void drawRibbonPass(const std::vector<Sample> &samples,
                         const RenderTarget &renderTarget,
                         const RenderViewport &viewport,

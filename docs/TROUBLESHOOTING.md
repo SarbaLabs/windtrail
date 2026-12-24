@@ -5,7 +5,7 @@
 Confirm both modules were installed under the directory printed by:
 
 ```bash
-qtpaths6 --plugin-dir
+qtpaths6 --plugin-dir || qmake6 -query QT_INSTALL_PLUGINS
 ```
 
 Then run `./scripts/verify.sh`.
@@ -19,17 +19,14 @@ Qt can keep a native plugin library loaded inside KWin even after unloading the 
 The archive may contain timestamps newer than the local clock. The installer normalizes timestamps automatically. For a manual build:
 
 ```bash
-find . -path ./build -prune -o -type f -exec touch {} +
+find CMakeLists.txt src -type f -exec touch {} +
 rm -rf build
 ```
 
 ## The settings button does not appear
 
-Check that `kwin_proxyx_windtrail_config.so` exists in:
-
-```text
-$(qtpaths6 --plugin-dir)/kwin/effects/configs/
-```
+Check that `kwin_proxyx_windtrail_config.so` exists under
+`kwin/effects/configs/` in the Qt 6 plugin directory shown by `./scripts/verify.sh`.
 
 Then log out and back in.
 

@@ -12,9 +12,16 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(ECM REQUIRED NO_MODULE)
+# Select Qt before KDEInstallDirs can probe a co-installed Qt 5.
+# Qt6Qml (via KF6Config) also checks the default for versionless commands.
+set(QT_DEFAULT_MAJOR_VERSION 6)
+find_package(ECM 6.0 REQUIRED NO_MODULE)
 list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets DBus)
 
+# Ask the selected Qt installation for its plugin path via ECM. On Arch,
+# qtpaths6 is installed alongside Qt and need not be on PATH.
+set(KDE_INSTALL_USE_QT_SYS_PATHS ON)
 include(KDEInstallDirs)
 include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
@@ -22,28 +29,13 @@ include(FeatureSummary)
 
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets DBus)
 find_package(KF6 REQUIRED COMPONENTS CoreAddons Config KCMUtils)
 find_package(KWin 6.7 REQUIRED)
 find_package(epoxy REQUIRED)
 
-# Native KWin effects must be installed where this Qt 6 build searches
-# for plugins. This also avoids distro-specific paths such as lib vs lib64.
-find_program(QTPATHS6_EXECUTABLE NAMES qtpaths6 REQUIRED)
-execute_process(
-    COMMAND "${QTPATHS6_EXECUTABLE}" --plugin-dir
-    OUTPUT_VARIABLE WINDTRAIL_QT_PLUGIN_DIR
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    COMMAND_ERROR_IS_FATAL ANY
-)
-if(NOT IS_ABSOLUTE "${WINDTRAIL_QT_PLUGIN_DIR}")
-    message(FATAL_ERROR "qtpaths6 returned a non-absolute plugin directory: ${WINDTRAIL_QT_PLUGIN_DIR}")
-endif()
-set(KDE_INSTALL_PLUGINDIR "${WINDTRAIL_QT_PLUGIN_DIR}" CACHE PATH
-    "Qt 6 plugin directory used by KWin" FORCE)
-
 add_subdirectory(src)
 
 message(STATUS "WindTrail version: ${PROJECT_VERSION}")
-message(STATUS "Qt plugin directory: ${WINDTRAIL_QT_PLUGIN_DIR}")
+message(STATUS "Building for Qt ${Qt6_VERSION}, KWin ${KWin_VERSION}")
+message(STATUS "Qt plugin directory: ${KDE_INSTALL_FULL_PLUGINDIR}")
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)

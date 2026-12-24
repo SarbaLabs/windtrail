@@ -133,14 +133,27 @@ void WindTrailEffect::prePaintScreen(ScreenPrePaintData &data)
     effects->prePaintScreen(data);
 }
 
-void WindTrailEffect::paintScreen(const RenderTarget &renderTarget,
-                                  const RenderViewport &viewport,
-                                  int mask,
-                                  const Region &deviceRegion,
-                                  LogicalOutput *screen)
+WindTrailEffect::PaintResult WindTrailEffect::paintScreen(const RenderTarget &renderTarget,
+                                                         const RenderViewport &viewport,
+                                                         int mask,
+                                                         const Region &deviceRegion,
+                                                         LogicalOutput *screen)
 {
+#ifdef WINDTRAIL_PAINT_RETURNS_BOOL
+    // KWin may have lost its GL context. Stop before issuing any GL calls.
+    if (!effects->paintScreen(renderTarget, viewport, mask, deviceRegion, screen)) {
+        return false;
+    }
+    paintTrail(renderTarget, viewport);
+    return true;
+#else
     effects->paintScreen(renderTarget, viewport, mask, deviceRegion, screen);
+    paintTrail(renderTarget, viewport);
+#endif
+}
 
+void WindTrailEffect::paintTrail(const RenderTarget &renderTarget, const RenderViewport &viewport)
+{
     if (!effects->isOpenGLCompositing()
         || m_samples.size() < 2
         || isSuppressed()) {
@@ -159,7 +172,8 @@ void WindTrailEffect::paintScreen(const RenderTarget &renderTarget,
     const QColor coreColor = mixColors(m_baseColor, QColor(255, 255, 255), 0.72);
 
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    // KWin's GLShader already premultiplies QColor by its alpha.
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
     drawRibbonPass(samples,
                    renderTarget,

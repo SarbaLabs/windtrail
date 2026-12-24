@@ -5,7 +5,8 @@ readonly EFFECT_ID="proxyx_windtrail"
 readonly CONFIG_ID="kwin_proxyx_windtrail_config"
 status=0
 
-qt_plugin_dir="$(qtpaths6 --plugin-dir 2>/dev/null || true)"
+source "$(dirname -- "${BASH_SOURCE[0]}")/qt6.sh"
+qt_plugin_dir="$(windtrail_plugin_dir)" || exit 1
 effect_path="${qt_plugin_dir}/kwin/effects/plugins/${EFFECT_ID}.so"
 config_path="${qt_plugin_dir}/kwin/effects/configs/${CONFIG_ID}.so"
 
@@ -14,7 +15,7 @@ echo "======================"
 echo "Plasma: $(plasmashell --version 2>/dev/null || echo unavailable)"
 echo "KWin:   $(kwin_wayland --version 2>/dev/null || echo unavailable)"
 echo "Session: ${XDG_SESSION_TYPE:-unknown}"
-echo "Qt: $(qtpaths6 --qt-version 2>/dev/null || echo unavailable)"
+echo "Qt: $(windtrail_qt_query QT_VERSION 2>/dev/null || echo unavailable)"
 echo "Qt plugin directory: ${qt_plugin_dir:-unavailable}"
 echo
 

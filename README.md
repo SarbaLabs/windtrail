@@ -30,6 +30,27 @@ Version 1.0.0 was validated on **Fedora 44, Plasma 6.7.3, KWin 6.7.3, Wayland, x
 
 ## Install from source
 
+### CachyOS / Arch Linux with Plasma Wayland
+
+Run these commands from a fresh checkout of this branch in your desktop session.
+KWin supplies the development files on Arch. Its CMake package also requires the
+Vulkan headers, even though WindTrail renders with OpenGL.
+
+```bash
+sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules vulkan-headers
+./scripts/install.sh && ./scripts/verify.sh
+```
+
+The installer recreates `build/`, compiles both modules, requests sudo for
+installation, and enables WindTrail for the current user. Look for two
+`[OK]` lines and `Loaded by KWin: (true,)`. Move the pointer quickly over
+the desktop to test the ribbon. Full-screen suppression is on by default.
+If you upgraded a loaded copy, log out and back in before testing.
+
+To remove both modules and keep your settings, run `./scripts/uninstall.sh`.
+
+### Release archive
+
 Download and extract the release archive, then run:
 
 ```bash
