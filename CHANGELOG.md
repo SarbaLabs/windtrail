@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Added French and Brazilian Portuguese settings and a dynamic Plasma highlight preset.
+- Rounded sharp turns by smoothing over distance, with a pointed, fading tail and antialiased joints.
+- Limited repaint regions and bounded the offscreen texture to 4 MiB.
+- Fixed loss of small high-frequency movements and stopped extending the stroke at low speed.
+- Fixed removal of the enable flag and optional settings purge with kwriteconfig6.
+- Added trajectory, rendering, translation, palette and removal tests.
+
 ## 1.0.0 — 2026-07-30
 
 First stable public release.

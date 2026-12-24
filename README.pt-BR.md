@@ -2,17 +2,18 @@
 
 **WindTrail** é um efeito nativo do KWin que desenha uma fita de vento suave e responsiva à velocidade atrás do cursor no KDE Plasma Wayland.
 
-Diferente dos rastros clássicos que repetem imagens do cursor, o WindTrail cria uma fita curva contínua cuja largura e duração reagem à velocidade do movimento.
+O centro luminoso e o halo translúcido acompanham as curvas do ponteiro e se afinam até desaparecer na ponta do rastro.
 
 ## Prévia
 
-![Demonstração do WindTrail](media/windtrail-demo.gif)
+![Demonstração do WindTrail](media/windtrail-plasma.png)
 
 Recursos
 
 - Fita curva contínua, sem repetir imagens do cursor
-- Espessura e duração reagem à velocidade do mouse
-- Presets Crimson Slash, Wind White, Ice Blue e cor personalizada
+- A espessura varia suavemente com a velocidade do mouse
+- Predefinições Corte carmesim, Branco do vento, Azul glacial, Personalizado e Cor de destaque do sistema
+- Interface em português do Brasil, francês e inglês, conforme o idioma do Plasma
 - Ajustes de espessura, intensidade, duração, velocidade mínima e suavidade
 - Prévia e botão de configuração nativos nos Efeitos da Área de Trabalho
 - Opção de desativar automaticamente em jogos e apps em tela cheia
@@ -23,7 +24,7 @@ Recursos
 
 - KDE Plasma / KWin **6.7 ou superior**
 - Sessão Wayland
-- Composição OpenGL
+- Composição OpenGL com OpenGL ES 3 ou EXT_blend_minmax
 - Linux
 
 A versão 1.0.0 foi validada no **Fedora 44, Plasma 6.7.3, KWin 6.7.3, Wayland, x86_64**. Como este é um plugin nativo do KWin, pode ser necessário recompilá-lo após atualizações do KWin.
@@ -43,7 +44,7 @@ No Fedora 44, instale as dependências com:
 sudo dnf install \
   gcc-c++ cmake extra-cmake-modules ninja-build \
   qt6-qtbase-devel \
-  kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kcmutils-devel \
+  kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kcmutils-devel kf6-ki18n-devel gettext \
   kwin-devel libepoxy-devel libdrm-devel
 ```
 

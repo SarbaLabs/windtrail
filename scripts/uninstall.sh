@@ -25,16 +25,17 @@ gdbus call --session \
 
 sudo rm -f \
     "${qt_plugin_dir}/kwin/effects/plugins/${EFFECT_ID}.so" \
-    "${qt_plugin_dir}/kwin/effects/configs/${CONFIG_ID}.so"
+    "${qt_plugin_dir}/kwin/effects/configs/${CONFIG_ID}.so" \
+    /usr/share/locale/{fr,pt_BR}/LC_MESSAGES/kwin_windtrail.mo
 
 kwriteconfig6 --file kwinrc --group Plugins \
-    --delete "${EFFECT_ID}Enabled" || true
+    --key "${EFFECT_ID}Enabled" --delete
 
 if $purge_settings; then
-    for key in Color Thickness Intensity TrailDuration ActivationSpeed Smoothness DisableInFullscreen; do
+    for key in Color UseHighlight Thickness Intensity TrailDuration ActivationSpeed Smoothness DisableInFullscreen; do
         kwriteconfig6 --file kwinrc \
             --group "Effect-${EFFECT_ID}" \
-            --delete "$key" || true
+            --key "$key" --delete
     done
 fi
 

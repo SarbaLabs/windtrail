@@ -1,12 +1,8 @@
-/*
- * SPDX-License-Identifier: GPL-3.0-or-later
- */
-
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "settings.h"
 #include <KCModule>
-
-#include <QColor>
 
 class QCheckBox;
 class QComboBox;
@@ -24,52 +20,31 @@ class WindTrailConfig final : public KCModule
     Q_OBJECT
 
 public:
-    explicit WindTrailConfig(QObject *parent,
-                             const KPluginMetaData &data);
-    ~WindTrailConfig() override;
-
+    explicit WindTrailConfig(QObject *parent, const KPluginMetaData &data);
     void load() override;
     void save() override;
     void defaults() override;
 
-private Q_SLOTS:
+private:
+    using Settings = WindTrail::Settings;
+    enum Preset { Crimson, White, Ice, Custom, Highlight };
     void chooseColor();
     void presetChanged(int index);
     void settingsChanged();
-
-private:
-    struct Settings {
-        QColor color;
-        qreal thickness = 1.0;
-        qreal intensity = 1.0;
-        int trailDuration = 330;
-        int activationSpeed = 320;
-        int smoothness = 2;
-        bool disableInFullscreen = true;
-
-        bool operator==(const Settings &other) const;
-        bool operator!=(const Settings &other) const;
-    };
-
-    static Settings defaultSettings();
-    Settings readSettings() const;
     Settings currentSettings() const;
     void applySettings(const Settings &settings);
     void updateColorButton();
-    void updatePreview();
-    void updateState();
-    int presetForColor(const QColor &color) const;
+    bool eventFilter(QObject *object, QEvent *event) override;
 
-    QComboBox *m_preset = nullptr;
-    QPushButton *m_colorButton = nullptr;
-    QDoubleSpinBox *m_thickness = nullptr;
-    QDoubleSpinBox *m_intensity = nullptr;
-    QSpinBox *m_trailDuration = nullptr;
-    QSpinBox *m_activationSpeed = nullptr;
-    QSpinBox *m_smoothness = nullptr;
-    QCheckBox *m_disableInFullscreen = nullptr;
-    WindTrailPreview *m_preview = nullptr;
-
+    QComboBox *m_preset;
+    QPushButton *m_colorButton;
+    QDoubleSpinBox *m_thickness;
+    QDoubleSpinBox *m_intensity;
+    QSpinBox *m_trailDuration;
+    QSpinBox *m_activationSpeed;
+    QSpinBox *m_smoothness;
+    QCheckBox *m_disableInFullscreen;
+    WindTrailPreview *m_preview;
     QColor m_color;
     Settings m_savedSettings;
     bool m_loading = false;

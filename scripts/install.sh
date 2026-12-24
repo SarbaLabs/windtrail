@@ -49,12 +49,12 @@ if ! cmake -S "$ROOT_DIR" -B "$BUILD_DIR" -G Ninja \
 CMake configuration failed. Check the first error above.
 
 CachyOS / Arch Linux (Plasma Wayland installed):
-  sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules vulkan-headers
+  sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules vulkan-headers ki18n gettext
 
 Fedora 44:
   sudo dnf install gcc-c++ cmake extra-cmake-modules ninja-build \
     qt6-qtbase-devel kf6-kcoreaddons-devel kf6-kconfig-devel \
-    kf6-kcmutils-devel kwin-devel libepoxy-devel libdrm-devel
+    kf6-kcmutils-devel kf6-ki18n-devel gettext kwin-devel libepoxy-devel libdrm-devel
 EOF
     exit 1
 fi
