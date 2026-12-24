@@ -1,0 +1,32 @@
+name: Arch Linux build
+on:
+  push:
+    branches: ['fix/plasma-6.8-qt-6.12']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: archlinux:base-devel
+    steps:
+      - name: Install the Arch KWin SDK
+        run: |
+          pacman -Syu --noconfirm --needed git cmake ninja extra-cmake-modules kwin vulkan-headers
+          pacman -Q kwin qt6-base kconfig extra-cmake-modules
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and stage both plugins
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build --parallel 2
+          DESTDIR="$PWD/stage" cmake --install build
+          source scripts/qt6.sh
+          dir="$PWD/stage$(windtrail_plugin_dir)/kwin/effects"
+          test -s "$dir/plugins/proxyx_windtrail.so"
+          test -s "$dir/configs/kwin_proxyx_windtrail_config.so"
