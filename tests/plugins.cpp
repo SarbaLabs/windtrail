@@ -30,7 +30,7 @@ int main(int argc, char **argv)
 
     // Match KWin's native plugin ABI check without creating a compositor.
     QPluginLoader effect(app.arguments().at(1));
-    if (effect.metaData().value("IID").toString() != QLatin1StringView(EffectPluginFactory_iid)
+    if (effect.metaData().value(QStringLiteral("IID")).toString() != QLatin1StringView(EffectPluginFactory_iid)
         || !qobject_cast<KWin::EffectPluginFactory *>(effect.instance())) {
         qFatal("Cannot load the KWin effect factory: %s", qPrintable(effect.errorString()));
     }
@@ -50,8 +50,8 @@ int main(int argc, char **argv)
     }
     preset->setCurrentIndex(2);
     module->save();
-    QSettings disk(configDir.filePath("kwinrc"), QSettings::IniFormat);
-    if (!disk.contains("Effect-proxyx_windtrail/Color")) {
+    QSettings disk(configDir.filePath(QStringLiteral("kwinrc")), QSettings::IniFormat);
+    if (!disk.contains(QStringLiteral("Effect-proxyx_windtrail/Color"))) {
         qFatal("Color was not saved to kwinrc");
     }
     module->defaults();

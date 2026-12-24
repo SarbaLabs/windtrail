@@ -20,6 +20,7 @@ jobs:
           if [[ -c /dev/udmabuf ]]; then
             devices+=(--device=/dev/udmabuf)
           fi
+          echo "Graphics devices for the virtual display: ${devices[*]:-none}"
           docker run --rm -i "${devices[@]}" -v "$PWD:/src:ro" archlinux:base-devel bash -seu <<'ARCH'
           pacman -Syu --noconfirm --needed cmake ninja extra-cmake-modules kwin vulkan-headers dbus mesa
           pacman -Q kwin qt6-base kconfig extra-cmake-modules
