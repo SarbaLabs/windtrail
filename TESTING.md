@@ -48,7 +48,11 @@ the application palette and returning to a fixed color. The removal test
 isolates the KConfig file and records removal commands without privilege.
 
 The trajectory test includes a dense and a sparse right-angle path, simulated
-8 kHz movement, stopping, slow motion and pointer warps. The rendering test
+8 kHz movement, stopping, slow motion and pointer warps. It also checks a
+50-pixel-radius circle across frames at all levels with 60 and 480 Hz input.
+Surviving vertices must keep their coordinates after new input and during
+expiration. Other cases cover short pauses, coalescing across a paint
+boundary, a right-angle join and a 650 ms stroke at 240 Hz. The rendering test
 uses a surfaceless Mesa EGL context and the production shaders. It checks
 taper, color, tile boundaries, corners, reversals, clipping, GL state and a
 scaled viewport with a negative origin. CTest uses software rendering and
@@ -63,6 +67,8 @@ build/bin/ribbon_check build/ribbon.png
 
 - Set the system highlight preset, then Apply. Compare with the selection
   color. Change the smoothing from 0 to 4 and check a sharp right-angle turn.
+- At level 4, move in small circles just above the activation speed. The
+  visible arc should stay on its path as the pointer changes direction.
 - Pause after a fast movement. Check that no fragments remain after the
   configured duration, including over a static dark window.
 - Repeat in a full-screen window with suppression enabled, then leave full

@@ -7,17 +7,23 @@ layer colors and distance-based smoothing code.
 ## Motion and drawing
 
 1. `Trail::move` receives logical coordinates and monotonic times in milliseconds.
-   It accumulates small movements, coalesces short intervals, caps history at
-   512 samples and resets after a jump over 420 logical pixels. The speed
-   threshold starts a stroke. Below 55% of that speed, the old stroke can
-   fade away while the pointer continues moving slowly.
-2. `Trail::path` clips the oldest segment at the duration cutoff. The time
-   window is shared by the whole stroke. Width responds gently to the filtered
-   speed so a slow corner keeps its center line.
-3. Level zero keeps the recorded points. Levels 1–4 resample by distance,
-   with at most 257 points. A moving average uses nominal radii of 24, 48,
-   78 and 120 logical pixels. Reflecting input at the ends keeps both endpoints
-   fixed. The settings preview uses the same function on a sample path.
+   It accumulates small movements and coalesces only unpainted positions.
+   A jump over 420 logical pixels resets the stroke. The speed threshold starts
+   a stroke. Below 55% of that speed, the stroke fades as the pointer slows.
+   Resuming before expiration preserves the visible part of the stroke.
+2. `Trail::path` commits each new run of input once, when KWin requests the
+   path. The painted prefix stays fixed. As samples expire, only the oldest
+   segment is clipped by interpolating its endpoints and timestamps. The
+   centerline does not rotate or straighten as the tail fades. The combined
+   history is bounded at 1,024 vertices including interpolated positions.
+3. Level zero keeps the recorded points. Levels 1–4 resample new motion by
+   distance, with up to 257 points per batch. A moving average is limited to a
+   quarter of that batch and shrinks at the endpoints. For small movements,
+   lateral jitter correction stays below one logical pixel. A cubic offset
+   continues from the last painted tangent and dies out at the new tip or
+   earlier. Its maximum reach is 24, 48, 78 or 120 logical pixels and shortens
+   for abrupt turns. A reversal suppresses it. The KCM preview runs the same
+   filter on a single sample path. It cannot reproduce live frame timing.
 4. At pre-paint, up to sixteen groups of neighboring points define the
    repaint region, expanded for the halo. After painting, the effect schedules
    that region for the next frame, including the frame that erases the tail.

@@ -5,14 +5,17 @@
 
 #include <QList>
 #include <QPointF>
-#include <QRectF>
-#include <deque>
 
 namespace WindTrail
 {
 
 using Path = QList<QPointF>;
 Path smoothPath(const Path &points, int level);
+
+struct Sample {
+    QPointF pos;
+    double time;
+};
 
 class Trail
 {
@@ -26,13 +29,12 @@ public:
     double opacity(double now, const Settings &settings) const;
 
 private:
-    struct Sample {
-        QPointF pos;
-        double time;
-    };
     void expire(double cutoff);
+    void commitNewPoints(int level);
+    void dropFirst();
 
-    std::deque<Sample> m_samples;
+    QList<Sample> m_samples;
+    qsizetype m_painted = 0; // Immutable prefix, shortened only by expiration or the size limit.
     Sample m_anchor{};
     bool m_haveAnchor = false;
     bool m_recording = false;

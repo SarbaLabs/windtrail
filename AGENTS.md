@@ -35,3 +35,16 @@ Vérifier le statut de la PR et les retours sur le comportement de la souris.
 KWin 6.7, le HDR, le verrouillage et plusieurs écrans physiques à échelles
 différentes restent à essayer. Les tests de surface repeinte ne mesurent
 ni la fréquence d’affichage ni la consommation du GPU.
+
+## Correctif de la PR #1 après essai
+
+Le lissage maximal faisait pivoter toute la queue sur les mouvements circulaires
+lents. Le moteur fige maintenant les positions à leur première présentation.
+À la reprise, conserver cette propriété pour les points survivants, y compris
+après un changement de direction, une courte pause ou l’expiration de la queue.
+
+Les tests de cercle utilisent les cinq niveaux, un rayon de 50 pixels et des
+entrées simulées à 60 et 480 Hz. Le test de durée couvre un écran à 240 Hz.
+La correction est installée et a été contrôlée sur le bureau au niveau 4
+sans fermer la session. La comparaison vidéo locale repose sur des positions
+estimées à partir de la capture. Ne pas publier les fichiers de capture privés.

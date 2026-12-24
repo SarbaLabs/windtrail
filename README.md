@@ -80,8 +80,9 @@ Click the configuration button. **System highlight** follows the active Plasma
 selection color. Switch back to **Custom** to recover the previous fixed color.
 Choosing a color manually leaves highlight mode.
 
-**Curve smoothness** runs from 0 (raw path) to 4 (widest turns). The preview
-shows the effect of the selected level on a fixed path. **Trail duration**
+**Curve smoothness** runs from 0 (raw path) to 4 (strongest smoothing).
+Only new motion is smoothed. The visible tail keeps its shape as you turn.
+The preview illustrates each level on a sample path. **Trail duration**
 controls how long positions remain in the trail. **Minimum speed** starts
 a stroke, with a lower stopping threshold to avoid gaps during turns.
 
