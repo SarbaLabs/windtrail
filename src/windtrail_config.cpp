@@ -7,6 +7,7 @@
 #include <KConfigGroup>
 #include <KPluginFactory>
 #include <KSharedConfig>
+#include <kconfig_version.h>
 
 #include <QCheckBox>
 #include <QColorDialog>
@@ -382,8 +383,12 @@ void WindTrailConfig::save()
     group.writeEntry("Smoothness", settings.smoothness);
     group.writeEntry("DisableInFullscreen",
                      settings.disableInFullscreen);
-    group.sync();
+    // KWin reparses kwinrc immediately on reconfigureEffect.
+#if KCONFIG_VERSION >= QT_VERSION_CHECK(6, 33, 0)
+    config->syncNow();
+#else
     config->sync();
+#endif
 
     QDBusInterface interface(
         QStringLiteral("org.kde.KWin"),

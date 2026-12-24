@@ -10,23 +10,50 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container: archlinux:base-devel
     steps:
-      - name: Install the Arch KWin SDK
-        run: |
-          pacman -Syu --noconfirm --needed git cmake ninja extra-cmake-modules kwin vulkan-headers
-          pacman -Q kwin qt6-base kconfig extra-cmake-modules
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Build and stage both plugins
-        shell: bash
+      - name: Build and test on Arch Linux
         run: |
-          set -euo pipefail
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-          cmake --build build --parallel 2
-          DESTDIR="$PWD/stage" cmake --install build
-          source scripts/qt6.sh
-          dir="$PWD/stage$(windtrail_plugin_dir)/kwin/effects"
-          test -s "$dir/plugins/proxyx_windtrail.so"
-          test -s "$dir/configs/kwin_proxyx_windtrail_config.so"
+          devices=()
+          if [[ -c /dev/udmabuf ]]; then
+            devices+=(--device=/dev/udmabuf)
+          fi
+          docker run --rm -i "${devices[@]}" -v "$PWD:/src:ro" archlinux:base-devel bash -seu <<'ARCH'
+          pacman -Syu --noconfirm --needed cmake ninja extra-cmake-modules kwin vulkan-headers dbus mesa
+          pacman -Q kwin qt6-base kconfig extra-cmake-modules
+          if pacman -Si qt5-base >/dev/null 2>&1; then
+            pacman -S --needed --noconfirm qt5-base
+          fi
+          cmake -S /src -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=ON
+          cmake --build /build --parallel 2
+          cmake --build /build --target windtrail_check
+          cmake --install /build
+          source /src/scripts/qt6.sh
+          dir="$(windtrail_plugin_dir)/kwin/effects"
+          /build/bin/windtrail_check "$dir/plugins/proxyx_windtrail.so" "$dir/configs/kwin_proxyx_windtrail_config.so"
+
+          if [[ -c /dev/udmabuf ]]; then
+            export XDG_SESSION_TYPE=wayland LIBGL_ALWAYS_SOFTWARE=1 KWIN_COMPOSE=O2
+            export XDG_RUNTIME_DIR="$(mktemp -d)"
+            timeout 45s dbus-run-session -- bash -eu <<'SESSION'
+          kwin_wayland --virtual --width 800 --height 600 --no-lockscreen --no-kactivities --no-global-shortcuts &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          gdbus wait --session --timeout 20 org.kde.KWin
+          kwriteconfig6 --file kwinrc --group Plugins --key proxyx_windtrailEnabled true
+          effect() {
+            gdbus call --session --dest org.kde.KWin --object-path /Effects \
+              --method "org.kde.kwin.Effects.$1" proxyx_windtrail
+          }
+          effect loadEffect
+          /src/scripts/verify.sh
+          effect reconfigureEffect
+          effect unloadEffect
+          test "$(effect isEffectLoaded)" = "(false,)"
+          SESSION
+          else
+            echo "Skipping virtual KWin session: this runner has no /dev/udmabuf."
+          fi
+          ARCH
