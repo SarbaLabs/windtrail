@@ -81,7 +81,10 @@ selection color. Switch back to **Custom** to recover the previous fixed color.
 Choosing a color manually leaves highlight mode.
 
 **Curve smoothness** runs from 0 (raw path) to 4 (strongest smoothing).
-Only new motion is smoothed. The visible tail keeps its shape as you turn.
+It reduces small side-to-side hand movements as the tip advances. At level 4
+the tip can shift up to four logical pixels across the direction of travel.
+The filter relaxes in turns. The visible tail keeps its shape, and the effect
+never moves the actual cursor.
 The preview illustrates each level on a sample path. **Trail duration**
 controls how long positions remain in the trail. **Minimum speed** starts
 a stroke, with a lower stopping threshold to avoid gaps during turns.

@@ -42,3 +42,17 @@ ralentissement et une durée tronquée à 240 Hz. Les deux scénarios ont été
 ajoutés à `tests/trail.cpp`. La reprise préserve les points encore visibles,
 les lignes droites évitent les subdivisions inutiles et la limite de sécurité
 inclut maintenant les positions interpolées.
+
+## Revue du lissage au pointeur
+
+Claude Code a relevé la limite de 0,9 pixel et la désactivation du filtre
+à partir de 32 pixels par image. Le moteur estime désormais la direction
+du mouvement par régression pondérée sur les positions brutes. Les moyennes
+et la covariance suffisent, sans conserver une seconde liste de positions.
+La correction diminue dans les virages.
+
+Après relecture, les mesures incluent le démarrage du geste et une oscillation
+à 4 Hz. Les tests vérifient aussi la reprise de la direction après des virages
+de 5°, 15°, 30°, 90° et 180°. Surveiller la transition entre les petits
+tremblements et un virage volontaire. Un écart lent peut être interprété
+comme un virage et le filtre le laisse alors passer en partie.

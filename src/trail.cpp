@@ -15,25 +15,6 @@ namespace
 // bounding work on abnormally large or exceptionally frequent inputs.
 constexpr qsizetype MaxSamples = 1024;
 
-// At low speeds, damp small side-to-side input fluctuations within the
-// rounded cap. The correction grows from zero at the joint and stays below
-// one logical pixel. Large movements and reversals need no correction.
-void dampJitter(QList<Sample> &points, QPointF tangent, int level)
-{
-    const QPointF delta = points.last().pos - points.first().pos;
-    const double distance = std::hypot(delta.x(), delta.y());
-    if (distance >= 32 || QPointF::dotProduct(tangent, delta) <= 0) {
-        return;
-    }
-    const QPointF normal(-tangent.y(), tangent.x());
-    const double side = QPointF::dotProduct(normal, delta);
-    const double limit = std::min(0.9, distance * 0.3);
-    const double shift = std::clamp(side * 0.115 * level, -limit, limit);
-    for (qsizetype i = 1; i < points.size(); ++i) {
-        points[i].pos -= normal * (shift * double(i) / (points.size() - 1));
-    }
-}
-
 // Bend only the new segment towards the incoming tangent. The correction
 // vanishes at the pointer, or earlier for long movements. Suppress it on
 // reversals to avoid drawing a loop past the turn.
@@ -74,7 +55,6 @@ QList<Sample> smoothNewPoints(QList<Sample> input, int level, QPointF incoming)
     const bool hasTangent = incomingLength > 0.001;
     if (hasTangent) {
         incoming /= incomingLength;
-        dampJitter(input, incoming, level);
     }
     if (input.size() == 2 && !hasTangent) {
         return input;
@@ -189,6 +169,57 @@ void Trail::expire(double cutoff)
     }
 }
 
+QPointF Trail::stabilize(const Sample &last, double elapsed, double distance, int level)
+{
+    const QPointF pos = m_anchor.pos;
+    if (level <= 0) {
+        return pos;
+    }
+    if (m_fitWeight == 0) {
+        m_fitMean = last;
+        m_trend = {};
+        m_fitWeight = elapsed;
+    }
+
+    // Fit a line through recent raw positions. The time/position covariance
+    // gives its direction. Weight by elapsed time, independently of paints.
+    const double alpha = elapsed / (m_fitWeight + elapsed);
+    m_fitWeight = std::min(190.0, m_fitWeight + elapsed);
+    const QPointF delta = pos - m_fitMean.pos;
+    m_fitMean.time = std::lerp(m_fitMean.time, m_anchor.time, alpha);
+    m_fitMean.pos += delta * alpha;
+    m_trend += (delta * (m_anchor.time - m_fitMean.time) - m_trend) * alpha;
+
+    // Keep forward progress exact. Only suppress small excursions across
+    // the fitted line, and let deliberate changes of course start a new fit.
+    const double length = std::hypot(m_trend.x(), m_trend.y());
+    if (length < 0.001) {
+        return pos;
+    }
+    const QPointF axis = m_trend / length;
+    const QPointF normal(-axis.y(), axis.x());
+    const double span = QPointF::dotProduct(pos - m_fitMean.pos, axis);
+    const double offset = QPointF::dotProduct(pos - m_fitMean.pos, normal);
+
+    // Alternating offsets cancel. A sustained offset signals a real bend.
+    // React sooner if one step covers much of the estimated straight run.
+    constexpr double release = 8; // Logical pixels from the fitted line.
+    const double fraction = std::min(1.0, distance / std::max(20.0, span));
+    const double rate = std::max(elapsed / 65, fraction);
+    m_bend = std::lerp(m_bend, std::clamp(offset, -release, release), rate / (rate + 1));
+    if (span < 0 || std::abs(offset) >= release) {
+        m_fitWeight = 0;
+        return pos;
+    }
+
+    // Ease in as the heading becomes reliable. Taper the correction from
+    // 4 to 8 px of deviation, bounding the shift itself to 4 px at level 4.
+    const double confidence = std::clamp((span - 20) / 14, 0.0, 1.0);
+    const double straight = std::clamp(2.2 - std::abs(m_bend), 0.0, 1.0);
+    const double falloff = std::min(1.0, (release - std::abs(offset)) / (release * 0.5));
+    return pos - normal * (offset * level * 0.25 * confidence * straight * falloff);
+}
+
 bool Trail::move(QPointF pos, QPointF previous, double now, const Settings &settings)
 {
     if (pos == previous) {
@@ -225,6 +256,8 @@ bool Trail::move(QPointF pos, QPointF previous, double now, const Settings &sett
         // A brief slowdown can end before the old stroke has faded. Keep
         // its fixed vertices and continue from the new movement's origin.
         m_samples.push_back(last);
+        m_fitWeight = 0;
+        m_bend = 0;
         m_recording = true;
     }
     if (active() && m_samples.size() > m_painted) {
@@ -235,7 +268,7 @@ bool Trail::move(QPointF pos, QPointF previous, double now, const Settings &sett
             m_samples.pop_back();
         }
     }
-    m_samples.push_back(m_anchor);
+    m_samples.push_back({stabilize(last, elapsed, distance, settings.smoothness), now});
     while (m_samples.size() > MaxSamples) {
         dropFirst();
     }

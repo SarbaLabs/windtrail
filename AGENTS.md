@@ -48,3 +48,18 @@ entrées simulées à 60 et 480 Hz. Le test de durée couvre un écran à 240 Hz
 La correction est installée et a été contrôlée sur le bureau au niveau 4
 sans fermer la session. La comparaison vidéo locale repose sur des positions
 estimées à partir de la capture. Ne pas publier les fichiers de capture privés.
+
+## Stabilisation au pointeur sur la PR #1
+
+La correction de stabilité laissait passer les tremblements de la main.
+Le filtre travaille maintenant à chaque déplacement accepté, avant le dessin.
+Il corrige les écarts transversaux au niveau de la tête, jusqu’à 4 pixels
+logiques au niveau 4. Conserver les positions brutes pour mesurer la vitesse
+et la direction. La partie déjà dessinée reste fixe.
+
+Sur le test horizontal à 600 px/s avec une oscillation de ±3 px à 10 Hz,
+l’écart quadratique moyen au niveau 4 passe de 2,559 px sur `236e0c1` à
+0,644 px, démarrage inclus. Les tests couvrent aussi un geste plus lent
+à 4 Hz, les diagonales, les virages légers et les demi-tours. Le filtre est
+installé et vérifié sur Plasma Wayland. La comparaison locale dans
+`dist/WindTrail-lissage.mp4` utilise des mouvements simulés.

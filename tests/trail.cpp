@@ -4,11 +4,86 @@
 #include <QLineF>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 using namespace WindTrail;
 
 namespace
 {
+
+// Measure the head as it is painted, without access to future positions.
+void checkTremor(int eventsPerFrame, double speed, double angle, double frequency = 10)
+{
+    Settings settings;
+    settings.activationSpeed = 200;
+    const auto forward = QLineF::fromPolar(1, angle).p2();
+    const QPointF normal(-forward.y(), forward.x());
+    double previousRms = 10;
+    for (int level = 0; level <= 4; ++level) {
+        settings.smoothness = level;
+        Trail trail;
+        QPointF previous;
+        double squaredError = 0;
+        int count = 0;
+        for (int i = 0; i < 90 * eventsPerFrame; ++i) {
+            const double seconds = i / (60.0 * eventsPerFrame);
+            const double wobble = 3 * std::cos(2 * std::numbers::pi * frequency * seconds);
+            const auto pos = forward * (speed * seconds) + normal * wobble;
+            trail.move(pos, previous, seconds * 1000, settings);
+            previous = pos;
+            if (i % eventsPerFrame) {
+                continue;
+            }
+            const auto path = trail.path(seconds * 1000, settings);
+            if (i == 0) {
+                continue;
+            }
+            // The sampler can accumulate up to 1.25 px before the next input.
+            if (path.isEmpty() || QLineF(path.last(), pos).length() > level + 1.25
+                || std::abs(QPointF::dotProduct(path.last() - pos, forward)) > 1.5) {
+                qFatal("Smoothing lost contact with the pointer or delayed forward motion");
+            }
+            const double error = QPointF::dotProduct(path.last(), normal);
+            squaredError += error * error;
+            ++count;
+        }
+        const double rms = std::sqrt(squaredError / count);
+        qInfo("Level %d, %d Hz input, %.0f px/s, %.0f Hz wobble: lateral RMS %.3f px",
+              level, eventsPerFrame * 60, speed, frequency, rms);
+        if (rms >= previousRms || (level == 4 && rms > (frequency == 4 ? 1.5 : 1.0))) {
+            qFatal("Smoothing did not progressively attenuate small hand movements");
+        }
+        previousRms = rms;
+    }
+}
+
+void checkDirectionChange(double angle)
+{
+    Settings settings;
+    settings.smoothness = 4;
+    Trail trail;
+    QPointF last;
+    Path previous;
+    const QPointF step = QLineF::fromPolar(10, angle).p2();
+    for (int i = 0; i < 46; ++i) {
+        const auto pos = QPointF(10 + std::min(i, 30) * 10, 0) + std::max(0, i - 30) * step;
+        const double now = i * 1000.0 / 60;
+        trail.move(pos, last, now, settings);
+        last = pos;
+        const auto path = trail.path(now, settings);
+        if (i == 0) {
+            continue;
+        }
+        if (path.isEmpty() || QLineF(path.last(), pos).length() > 4.001
+            || (i >= 42 && QLineF(path.last(), pos).length() > 0.1)) {
+            qFatal("The head failed to follow a %.0f degree change of direction", angle);
+        }
+        if (!previous.isEmpty() && !path.contains(previous.last())) {
+            qFatal("A change of direction displaced an already stabilized point");
+        }
+        previous = path;
+    }
+}
 
 void checkSlowCircle(int level, int eventsPerFrame)
 {
@@ -80,6 +155,21 @@ void checkRestartAndHistory()
         qFatal("A brief slowdown discarded a still-visible stroke");
     }
 
+    // Establish a horizontal fit, slow below the stop threshold, then
+    // resume at an angle while the old stroke is still visible.
+    trail.clear();
+    for (int i = 0; i <= 10; ++i) {
+        trail.move({10.0 * i, 0}, {10.0 * (i - 1), 0}, i * 16, settings);
+    }
+    const auto horizontal = trail.path(160, settings);
+    trail.move({100, 2}, {100, 0}, 260, settings);
+    trail.move({110, 5}, {100, 2}, 276, settings);
+    const auto angled = trail.path(276, settings);
+    if (angled.size() <= horizontal.size() || angled.first(horizontal.size()) != horizontal
+        || angled.last() != QPointF(110, 5)) {
+        qFatal("A resumed stroke inherited a previous heading");
+    }
+
     settings.duration = 650;
     trail.clear();
     // Two 6.5 px input steps per frame at 240 Hz, 3,120 px/s.
@@ -139,6 +229,13 @@ void checkPaintBoundary()
 
 int main()
 {
+    checkTremor(1, 600, 0);
+    checkTremor(1, 600, 0, 4);
+    checkTremor(8, 480, 90);
+    checkTremor(1, 2400, 35);
+    for (int angle : {5, 15, 30, 90, 180}) {
+        checkDirectionChange(angle);
+    }
     checkPaintBoundary();
     checkRestartAndHistory();
     for (int level = 0; level <= 4; ++level) {
